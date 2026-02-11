@@ -4,7 +4,7 @@
 #include <ESP32Servo.h>
 
 // ================= WIFI =================
-const char* ssid = "NovaSM3";
+const char* ssid = "kavaron";
 const char* password = "12345678";
 
 WebServer server(80);
