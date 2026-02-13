@@ -1,11 +1,19 @@
+
 #include <WiFi.h>
 #include <WebServer.h>
 #include <DNSServer.h>
 #include <ESP32Servo.h>
 
 // ================= WIFI =================
-const char* ssid = "kavaron";
+const char* ssid = "Kavaron";
 const char* password = "12345678";
+
+int hipBase = 90;
+int kneeDown = 90;
+int kneeUp = 60;   // lifting angle
+int stepForward = 20;
+int stepBackward = 20;
+
 
 WebServer server(80);
 DNSServer dnsServer;
@@ -39,6 +47,42 @@ void moveServo(int pin, int angle) {
   }
 }
 
+// void stepLeg(int hipPin, int kneePin) {
+
+//   // 1️⃣ Lift leg
+//   smoothMove(kneePin, kneeDown, kneeUp);
+
+//   // 2️⃣ Move forward
+//   smoothMove(hipPin, hipBase, hipBase + stepForward);
+
+//   // 3️⃣ Put leg down
+//   smoothMove(kneePin, kneeUp, kneeDown);
+
+//   // 4️⃣ Push body (move hip slightly back)
+//   smoothMove(hipPin, hipBase + stepForward, hipBase - stepBackward);
+
+//   // Return to base
+//   smoothMove(hipPin, hipBase - stepBackward, hipBase);
+// }
+
+
+// // Smooth movement
+// void smoothMove(int pin, int startAngle, int endAngle, int stepDelay = 10) {
+//   if(startAngle < endAngle) {
+//     for(int a = startAngle; a <= endAngle; a++) {
+//       moveServo(pin, a);
+//       delay(stepDelay);
+//     }
+//   } else {
+//     for(int a = startAngle; a >= endAngle; a--) {
+//       moveServo(pin, a);
+//       delay(stepDelay);
+//     }
+//   }
+// }
+
+
+
 void moveAll(int angle) {
   for (int i = 0; i < 12; i++) {
     moveServo(allPins[i], angle);
@@ -47,6 +91,98 @@ void moveAll(int angle) {
 }
 
 // ================= ACTIONS =================
+void walkPosition() {
+
+  // Knees
+  moveServo(21, 0);
+  moveServo(26, 0);
+
+  moveServo(18, 180);
+  moveServo(12, 180);
+
+  // Shoulders
+  moveServo(19, 140);
+  moveServo(33, 140);
+
+  moveServo(4, 40);
+  moveServo(14, 40);
+
+  // Hips
+  moveServo(23, 90);
+  moveServo(32, 90);
+  moveServo(13, 90);
+  moveServo(27, 90);
+
+}
+
+void walkMove() {
+
+  int s19_base = 140;
+  int s33_base = 140;
+  int s4_base  = 40;
+  int s14_base = 40;
+
+  // for(int step = 0; step < 5; step++) {   // 5 walking cycles
+
+  //   // Forward 20 degrees
+  //   moveServo(19, s19_base + 20);
+  //   moveServo(33, s33_base + 20);
+  //   moveServo(4,  s4_base  - 20);
+  //   moveServo(14, s14_base - 20);
+  //   delay(300);
+
+  //   // Back to base
+  //   moveServo(19, s19_base);
+  //   moveServo(33, s33_base);
+  //   moveServo(4,  s4_base);
+  //   moveServo(14, s14_base);
+  //   delay(300);
+  // }
+
+
+  // secound part in this
+  for(int step = 0; step < 5; step++) {
+
+  
+
+  moveServo(14, s14_base - 20);  // FL forward
+  moveServo(19, s19_base + 20);  // RR forward
+
+  moveServo(33, s33_base - 20);  // FR slight push back
+  moveServo(4,  s4_base  + 20);  // RL slight push back
+
+  delay(300);
+
+  // Back to base
+  moveServo(14, s14_base);
+  moveServo(19, s19_base);
+  moveServo(33, s33_base);
+  moveServo(4,  s4_base);
+
+  delay(200);
+
+
+
+  moveServo(33, s33_base + 20);  // FR forward
+  moveServo(4,  s4_base  - 20);  // RL forward
+
+  moveServo(14, s14_base + 20);  // FL slight push back
+  moveServo(19, s19_base - 20);  // RR slight push back
+
+  delay(300);
+
+  // Back to base
+  moveServo(14, s14_base);
+  moveServo(19, s19_base);
+  moveServo(33, s33_base);
+  moveServo(4,  s4_base);
+
+  delay(200);
+}
+
+}
+
+
 void standDog() {
   Serial.println("STANDING");
 
@@ -70,6 +206,9 @@ void standDog() {
   moveServo(23, 90);
   moveServo(13, 90);
 }
+
+
+
 
 void sitDog() {
   Serial.println("SITTING");
@@ -102,6 +241,7 @@ void handleRoot() {
     "button{width:220px;height:70px;font-size:26px;margin:20px;border:none;border-radius:10px;}"
     ".stand{background:#2ecc71;}"
     ".sit{background:#e67e22;}"
+    ".walk{background:#3498db;}"
     "</style>"
     "<script>"
     "function sendCmd(cmd){"
@@ -112,6 +252,7 @@ void handleRoot() {
     "<h1>Nova SM3 Controller</h1>"
     "<button class='stand' onclick=\"sendCmd('stand')\">STAND</button><br>"
     "<button class='sit' onclick=\"sendCmd('sit')\">SIT</button>"
+    "<button class='walk' onclick=\"sendCmd('walk')\">walk</button>"
     "</body></html>";
 
   server.send(200, "text/html", page);
@@ -126,6 +267,14 @@ void handleSit() {
   sitDog();
   server.send(200, "text/plain", "OK");
 }
+
+void handleWalk() {
+  walkPosition();   // bring to walk pose
+  delay(500);       // small settle time
+  walkMove();       // start motion
+  server.send(200, "text/plain", "OK");
+}
+
 
 // ================= SETUP =================
 void setup() {
@@ -154,6 +303,8 @@ void setup() {
   server.on("/", handleRoot);
   server.on("/stand", handleStand);
   server.on("/sit", handleSit);
+  server.on("/walk", handleWalk);
+
 
   // Redirect everything to main page
   server.onNotFound([]() {
@@ -172,4 +323,6 @@ void loop() {
 }
 
 
+
+// // this above code is working ok 
 
